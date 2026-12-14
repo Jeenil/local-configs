@@ -123,6 +123,10 @@ sudo apt-get install --yes \
   bind9-dnsutils \
   build-essential \
   jq \
+  libffi-dev \
+  libssl-dev \
+  libyaml-dev \
+  pkg-config \
   podman \
   python-is-python3 \
   ripgrep \
@@ -243,6 +247,12 @@ fi
 if is-owner; then
   cp "$REPOSITORIES_DIR/local-configs/bash/.bash_profile" "$HOME/.bash_profile"
   cp "$REPOSITORIES_DIR/local-configs/bash/bashrc_local.sh" "$HOME/.bashrc_local.sh"
+
+  # Link the personal Copilot instructions so they apply in every repository.
+  mkdir -p "$HOME/.copilot"
+  ln --symbolic --force --no-target-directory \
+    "$REPOSITORIES_DIR/local-configs/copilot/copilot-instructions.md" \
+    "$HOME/.copilot/copilot-instructions.md"
 fi
 
 # -----------------------------
