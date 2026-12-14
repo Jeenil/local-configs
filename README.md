@@ -47,7 +47,6 @@ Set-ExecutionPolicy RemoteSigned -Scope CurrentUser
 - **`AutoHotkey/`** — Windows keyboard remapping and app-launch shortcuts
 - **`VSCodium/`** — Global editor settings for the notes workflow
 - **`copilot/`** — Personal GitHub Copilot instructions for every repository. `bash/setup-wsl.sh` links `copilot-instructions.md` to `~/.copilot/`
-- **`karabiner/`** — Karabiner-Elements config for macOS keyboard remapping
 
 ## Related
 
