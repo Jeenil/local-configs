@@ -56,9 +56,9 @@ bash ~/repositories/local-configs/bash/setup-wsl.sh
 To check the result:
 
 ```bash
-ls ~/repositories                                   # Expect every enabled logixhealth repository.
-git config --global credential.helper               # Expect the ucrt64 git-credential-manager.exe path.
-git -C ~/repositories/infrastructure fetch          # Expect no "deprecated path" warning.
+ls ~/repositories                          # Expect every enabled logixhealth repository.
+git config --global credential.helper      # Expect the ucrt64 git-credential-manager.exe path.
+git -C ~/repositories/infrastructure fetch # Expect no "deprecated path" warning.
 AZURE_CONFIG_DIR=~/.azure-azdo /usr/bin/az account show --query user.name --output tsv
 ```
 
