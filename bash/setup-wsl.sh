@@ -461,11 +461,13 @@ if ! command -v gh &> /dev/null; then
 fi
 
 # Set up browser integration for WSL.
-# Creates a wrapper that forwards URLs to the Windows default browser via cmd.exe, which lets
-# tools like az login open a browser instead of falling back to device code.
-if [[ ! -f /usr/local/bin/wslopen ]]; then
-  printf '#!/bin/bash\n/mnt/c/Windows/System32/cmd.exe /C start "" "$@" 2>/dev/null\n' \
-    | sudo tee /usr/local/bin/wslopen > /dev/null
+# Creates a wrapper that forwards URLs to the Windows default browser, which lets tools like az login
+# open a browser instead of falling back to device code. Use rundll32 rather than "cmd.exe /C start":
+# cmd treats "&" in OAuth URLs as a command separator, which drops parameters such as "scope".
+WSLOPEN_CONTENT='#!/bin/bash
+exec /mnt/c/Windows/System32/rundll32.exe url.dll,FileProtocolHandler "$1"'
+if [[ "$(cat /usr/local/bin/wslopen 2> /dev/null)" != "$WSLOPEN_CONTENT" ]]; then
+  echo "$WSLOPEN_CONTENT" | sudo tee /usr/local/bin/wslopen > /dev/null
   sudo chmod +x /usr/local/bin/wslopen
 fi
 export BROWSER=wslopen

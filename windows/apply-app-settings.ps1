@@ -43,5 +43,21 @@ if (-not $SkipExtensions) {
     }
 }
 
-Copy-IfChanged "$source\windows-terminal\settings.json" `
-    "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json"
+$terminalSettings = "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json"
+Copy-IfChanged "$source\windows-terminal\settings.json" $terminalSettings
+
+# Windows Terminal treats a generated profile that is missing from settings.json as deleted. WSL
+# distribution profiles (with their icon, font, and colors) come from fragments whose GUIDs differ
+# per machine, so reference each one to keep it in the dropdown.
+$wslFragments = "$env:LOCALAPPDATA\Microsoft\Windows Terminal\Fragments\Microsoft.WSL"
+if (Test-Path $terminalSettings) {
+    $terminalText = Get-Content $terminalSettings -Raw
+    $stubs = Get-ChildItem $wslFragments -Filter "*.json" -ErrorAction SilentlyContinue |
+        Where-Object { -not $terminalText.Contains($_.BaseName) } |
+        ForEach-Object { "      { `"guid`": `"$($_.BaseName)`", `"source`": `"Microsoft.WSL`" }," }
+    if ($stubs) {
+        $terminalText = $terminalText -replace '("list":\s*\[)', "`$1`n$($stubs -join "`n")"
+        Set-Content -Path $terminalSettings -Value $terminalText -NoNewline
+        Write-Host "Added WSL profiles to: $terminalSettings"
+    }
+}
