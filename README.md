@@ -30,5 +30,3 @@ bash ~/repositories/local-configs/bash/setup-wsl.sh
 - No personal access tokens. GitHub uses `gh auth login`, and Azure DevOps uses Entra sign-in.
 - Secrets stay `age`-encrypted in the private `secrets` repository.
 - No PHI or PII in this repository, and no direct infrastructure changes.
-
-canary
