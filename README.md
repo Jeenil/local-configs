@@ -37,6 +37,33 @@ The WSL setup installs GitHub CLI and prompts for GitHub OAuth sign-in when need
 
 After setup, use `gh auth login` if you need to sign in again, and `az login` for Azure.
 
+### Re-running and testing
+
+Both scripts are idempotent: they skip repositories that are already cloned and tools that are already installed, so re-running one only fills in what is missing.
+
+```powershell
+# Windows: pull, then re-run without the winget installs.
+git -C C:\repositories\local-configs pull
+C:\repositories\local-configs\setup.ps1 -SkipInstall
+```
+
+```bash
+# WSL: pull, then re-run.
+git -C ~/repositories/local-configs pull
+bash ~/repositories/local-configs/bash/setup-wsl.sh
+```
+
+To check the result:
+
+```bash
+ls ~/repositories                                   # Expect every enabled logixhealth repository.
+git config --global credential.helper               # Expect the ucrt64 git-credential-manager.exe path.
+git -C ~/repositories/infrastructure fetch          # Expect no "deprecated path" warning.
+AZURE_CONFIG_DIR=~/.azure-azdo /usr/bin/az account show --query user.name --output tsv
+```
+
+In Windows Terminal, Ctrl+C copies when text is selected and interrupts the running command otherwise; Ctrl+V pastes.
+
 ## Security
 
 - MFA is required on every GitHub and Entra account used here.
