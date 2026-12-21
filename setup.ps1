@@ -16,7 +16,7 @@
     Skip the winget package installs.
 
 .PARAMETER SkipWork
-    Skip cloning the Azure DevOps Infrastructure repository and installing Copilot plugins.
+    Skip cloning the Azure DevOps repositories and installing Copilot plugins.
 
 .PARAMETER InstallWsl
     Also run `wsl --install` (needs admin and a reboot).
@@ -42,7 +42,8 @@ $GitHubEmail = "32281134+Jeenil@users.noreply.github.com"
 $ConfigsUrl = "https://github.com/Jeenil/configs.git"
 $ConfigsUpstreamUrl = "https://github.com/Zamiell/configs.git"
 $ConfigsBranch = "feature/jeenil/gh-token-and-model"
-$InfrastructureUrl = "https://dev.azure.com/logixhealth/Infrastructure/_git/infrastructure"
+$AzdoOrg = "logixhealth"
+$AzdoResourceId = "499b84ac-1321-427f-aa17-267ca6975798"
 
 function Write-Step([string]$Message) { Write-Host "`n==> $Message" -ForegroundColor Cyan }
 
@@ -152,9 +153,27 @@ Invoke-Safely "clone configs" {
 
 $infrastructurePath = Join-Path $ReposDir "infrastructure"
 if (-not $SkipWork) {
-    Invoke-Safely "clone infrastructure" {
-        Write-Host "A browser window may open for Entra ID sign-in (Git Credential Manager)."
-        Install-GitClone $InfrastructureUrl $infrastructurePath $null
+    Invoke-Safely "clone Azure DevOps repositories" {
+        Write-Host "A browser window may open for Entra ID sign-in (Azure CLI and Git Credential Manager)."
+        $previousConfigDir = $env:AZURE_CONFIG_DIR
+        $env:AZURE_CONFIG_DIR = Join-Path $HOME ".azure-azdo"
+        try {
+            az account show --output none 2>$null
+            if ($LASTEXITCODE -ne 0) {
+                az login --allow-no-subscriptions --only-show-errors --output none
+                if ($LASTEXITCODE -ne 0) { throw "az login failed" }
+            }
+            $token = az account get-access-token --resource $AzdoResourceId --query accessToken --output tsv
+            if ($LASTEXITCODE -ne 0 -or -not $token) { throw "could not get an Azure DevOps token" }
+            $repos = (Invoke-RestMethod -Headers @{ Authorization = "Bearer $token" } `
+                    -Uri "https://dev.azure.com/$AzdoOrg/_apis/git/repositories?api-version=7.1").value
+        } finally {
+            $env:AZURE_CONFIG_DIR = $previousConfigDir
+        }
+        foreach ($r in $repos | Where-Object { -not $_.isDisabled } | Sort-Object name) {
+            $url = "https://dev.azure.com/$AzdoOrg/$([uri]::EscapeDataString($r.project.name))/_git/$($r.name)"
+            Invoke-Safely "clone $($r.name)" { Install-GitClone $url (Join-Path $ReposDir $r.name) $null }
+        }
     }
 }
 
@@ -246,7 +265,6 @@ Next steps (one time, interactive):
   2. gh auth login                       # GitHub OAuth. For 'gc' LLM messages use an account with Copilot
                                          # (gh auth switch --user <work-account>).
   3. az login                            # Azure (Entra ID)
-  4. `$env:AZURE_CONFIG_DIR = "`$HOME\.azure-azdo"; az login   # Azure DevOps Entra token profile
-  5. copilot                             # sign in to Copilot CLI, then run /plugin list
-  6. Restart AutoHotkey (or sign out and in).
+  4. copilot                             # sign in to Copilot CLI, then run /plugin list
+  5. Restart AutoHotkey (or sign out and in).
 "@

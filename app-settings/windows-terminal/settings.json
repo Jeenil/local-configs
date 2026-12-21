@@ -13,6 +13,7 @@
   "keybindings": [
     { "id": "User.closeTab", "keys": "ctrl+w" },
     { "id": "Terminal.OpenNewTab", "keys": "ctrl+t" },
+    { "id": "User.copy", "keys": "ctrl+c" },
     { "id": "User.find", "keys": "ctrl+f" },
     { "id": "User.paste", "keys": "ctrl+v" },
   ],

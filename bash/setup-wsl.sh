@@ -24,6 +24,8 @@ GITHUB_USERNAME="Jeenil"
 GITHUB_EMAIL="32281134+Jeenil@users.noreply.github.com"
 CONFIGS_BRANCH="feature/jeenil/gh-token-and-model"
 CONFIGS_UPSTREAM_URL="https://github.com/Zamiell/configs.git"
+AZDO_ORG="logixhealth"
+AZDO_RESOURCE_ID="499b84ac-1321-427f-aa17-267ca6975798"
 
 # The Windows home directory is where the SSH keys are copied from.
 WINDOWS_HOME=$(cd /mnt/c && wslpath -u "$(cmd.exe /C 'echo %USERPROFILE%' 2> /dev/null | tr -d '\r')" 2> /dev/null || true)
@@ -84,6 +86,50 @@ get-github-latest-release-url() {
   filename="${filename_template//\{tag_name\}/$tag_name}"
   filename="${filename//\{version\}/$version}"
   echo "https://github.com/${repository}/releases/download/${tag_name}/${filename}"
+}
+
+# Clones every enabled repository in the work Azure DevOps organization over HTTPS. Uses an Entra ID
+# token from the dedicated "~/.azure-azdo" Azure CLI profile to list them (no PATs); Git Credential
+# Manager handles the clone sign-in.
+clone-azdo-repos() {
+  local az_path="/usr/bin/az"
+  if [[ ! -x "$az_path" ]]; then
+    echo "Warning: Linux Azure CLI not found at $az_path - skipping Azure DevOps clones." >&2
+    return 0
+  fi
+
+  export AZURE_CONFIG_DIR="$HOME/.azure-azdo"
+  local token repositories
+  if ! "$az_path" account show --output none 2> /dev/null \
+    && ! "$az_path" login --allow-no-subscriptions --only-show-errors --output none; then
+    unset AZURE_CONFIG_DIR
+    echo "Warning: Azure DevOps sign-in failed - skipping Azure DevOps clones." >&2
+    return 0
+  fi
+  if ! token=$("$az_path" account get-access-token --resource "$AZDO_RESOURCE_ID" --query accessToken --output tsv) \
+    || ! repositories=$(curl --silent --fail --show-error \
+      --header "Authorization: Bearer $token" \
+      "https://dev.azure.com/$AZDO_ORG/_apis/git/repositories?api-version=7.1" \
+      | jq --raw-output '.value[] | select(.isDisabled | not) | [.project.name, .name] | @tsv'); then
+    unset AZURE_CONFIG_DIR
+    echo "Warning: could not list Azure DevOps repositories - skipping Azure DevOps clones." >&2
+    return 0
+  fi
+  unset AZURE_CONFIG_DIR
+
+  local project name repository_path
+  while IFS=$'\t' read -r project name; do
+    if [[ -z "$name" ]] || [[ -d "$REPOSITORIES_DIR/$name" ]]; then
+      continue
+    fi
+    repository_path="$REPOSITORIES_DIR/$name"
+    if git clone "https://dev.azure.com/$AZDO_ORG/${project// /%20}/_git/$name" "$repository_path"; then
+      git -C "$repository_path" config user.name "$FULL_NAME"
+      git -C "$repository_path" config user.email "${WORK_EMAIL:-$GITHUB_EMAIL}"
+    else
+      echo "Warning: failed to clone $project/$name." >&2
+    fi
+  done <<< "$repositories"
 }
 
 install-binary-from-tar-url() {
@@ -200,6 +246,19 @@ fi
 
 # Load Git settings.
 "$REPOSITORIES_DIR/configs/bash/other/set-git-settings.sh"
+
+# Use the Windows Git Credential Manager so Azure DevOps signs in with Entra ID (no PATs).
+# Git for Windows moved GCM from mingw64 to ucrt64; the old path still works but warns.
+for gcm_dir in ucrt64 mingw64; do
+  GCM_PATH="/mnt/c/Program Files/Git/$gcm_dir/bin/git-credential-manager.exe"
+  if [[ -x "$GCM_PATH" ]]; then
+    git config --global credential.helper "${GCM_PATH// /\\ }"
+    git config --global credential.https://dev.azure.com.useHttpPath true
+    git config --global credential.azreposCredentialType oauth
+    break
+  fi
+done
+
 if is-owner; then
   git config --global user.name "$FULL_NAME"
   git config --global user.email "$GITHUB_EMAIL"
@@ -416,14 +475,16 @@ fi
 
 # Install the Azure CLI.
 # https://learn.microsoft.com/en-us/cli/azure/install-azure-cli-linux?view=azure-cli-latest&pivots=apt#option-1-install-with-one-command
-if ! command -v az &> /dev/null; then
+# The Windows "az" leaks into PATH through WSL interop, so check for the Linux binary directly.
+if [[ ! -x /usr/bin/az ]]; then
   curl --silent --fail --show-error --location https://aka.ms/InstallAzureCLIDeb | sudo bash
 else
-  az upgrade --yes
+  /usr/bin/az upgrade --yes
 fi
 
 if [[ -s "$WORK_SETUP_PATH" ]]; then
   work-setup-late
+  clone-azdo-repos
 fi
 
 echo -e "\nSuccessfully set up WSL."

@@ -47,5 +47,9 @@ prepend-path "$HOME/.pulumi/bin"
 # WSL-only settings. (Lives here rather than ~/.bashrc so login shells, which
 # do not source ~/.bashrc, still get them.)
 if command -v is-wsl > /dev/null 2>&1 && is-wsl; then
-  export BROWSER=wslview
+  export BROWSER=wslopen
+  export AZURE_CONFIG_DIR="${AZURE_CONFIG_DIR:-$HOME/.azure-azdo}"
+  if [[ "$PWD" == "$HOME" ]] && [[ -d "$HOME/repositories" ]]; then
+    cd "$HOME/repositories" || true
+  fi
 fi
