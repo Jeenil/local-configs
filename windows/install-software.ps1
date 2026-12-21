@@ -22,7 +22,9 @@ if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
         Install-Script winget-install -Force
         winget-install -Force
     }
-    $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User") + ";$env:LOCALAPPDATA\Microsoft\WindowsApps"
+    $machinePath = (Get-ItemProperty -LiteralPath "HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment" -Name Path).Path
+    $userPath = (Get-ItemProperty -LiteralPath "HKCU:\Environment" -Name Path -ErrorAction SilentlyContinue).Path
+    $env:Path = "$machinePath;$userPath;$env:LOCALAPPDATA\Microsoft\WindowsApps"
     if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
         throw "winget is still unavailable. Install 'App Installer' from the Microsoft Store, open a new terminal, and re-run."
     }

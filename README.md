@@ -13,16 +13,29 @@ git clone https://github.com/Jeenil/local-configs.git C:\repositories\local-conf
 C:\repositories\local-configs\setup.ps1
 ```
 
-It installs winget (if missing) and the tools, configures Git, clones `configs` and `infrastructure`, applies the settings, and installs the Copilot plugins. Use `-SkipWork` to skip the work repository and plugins. Then run `gh auth login` and `az login`.
+It installs winget (if missing) and the tools, configures Git, clones `configs` and `infrastructure`, applies the settings, and installs the Copilot plugins. Use `-SkipWork` to skip the work repository and plugins.
 
-### WSL (Ubuntu)
+### WSL (Ubuntu, recommended for development)
 
-Copy your SSH key from Windows, then:
+After the Windows setup, install Ubuntu from an elevated PowerShell 7 prompt:
+
+```powershell
+wsl --install -d Ubuntu
+```
+
+Restart if Windows prompts you to, then launch Ubuntu. Install Git and clone this public repository into the WSL filesystem:
 
 ```bash
-git clone git@github.com:Jeenil/local-configs.git ~/repositories/local-configs
+sudo apt-get update
+sudo apt-get install --yes git
+mkdir -p ~/repositories
+git clone https://github.com/Jeenil/local-configs.git ~/repositories/local-configs
 bash ~/repositories/local-configs/bash/setup-wsl.sh
 ```
+
+The WSL setup installs GitHub CLI and prompts for GitHub OAuth sign-in when needed, then uses it to clone private repositories such as `secrets` over HTTPS. It also copies `C:\Users\<you>\.ssh\id_ed25519` into WSL when that key already exists on Windows. GitHub cannot provide a private SSH key for download; if the key is not on Windows, restore it from a trusted backup. The existing `age`-encrypted secrets can only be decrypted with the original identity key.
+
+After setup, use `gh auth login` if you need to sign in again, and `az login` for Azure.
 
 ## Security
 

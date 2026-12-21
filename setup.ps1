@@ -35,7 +35,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 $repo = $PSScriptRoot
-$failures = [System.Collections.Generic.List[string]]::new()
+$failures = @()
 
 $FullName = "Jeenil Patel"
 $GitHubEmail = "32281134+Jeenil@users.noreply.github.com"
@@ -51,13 +51,13 @@ function Invoke-Safely([string]$Name, [scriptblock]$Action) {
         & $Action
     } catch {
         Write-Warning "$Name failed: $($_.Exception.Message)"
-        $failures.Add($Name)
+        $script:failures += $Name
     }
 }
 
 function Update-SessionPath {
-    $machine = [Environment]::GetEnvironmentVariable("Path", "Machine")
-    $user = [Environment]::GetEnvironmentVariable("Path", "User")
+    $machine = (Get-ItemProperty -LiteralPath "HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment" -Name Path).Path
+    $user = (Get-ItemProperty -LiteralPath "HKCU:\Environment" -Name Path -ErrorAction SilentlyContinue).Path
     $env:Path = "$machine;$user"
 }
 
@@ -98,7 +98,7 @@ if (-not (Test-Path $ReposDir)) { New-Item -ItemType Directory -Path $ReposDir -
 if (-not $SkipInstall) {
     Write-Step "Installing tools with winget"
     $installFailures = & "$repo\windows\install-software.ps1"
-    foreach ($name in $installFailures) { $failures.Add("winget $name") }
+    foreach ($name in $installFailures) { $failures += "winget $name" }
     Update-SessionPath
 
     # Node.js through fnm, matching the WSL setup.
@@ -163,9 +163,10 @@ if (-not $SkipWork) {
 # -------------
 
 Write-Step "Applying configs"
-[Environment]::SetEnvironmentVariable("LOCAL_CONFIGS_PATH", $repo, "User")
+New-ItemProperty -LiteralPath "HKCU:\Environment" -Name "LOCAL_CONFIGS_PATH" -Value $repo -PropertyType String -Force | Out-Null
 $env:LOCAL_CONFIGS_PATH = $repo
-[Environment]::SetEnvironmentVariable("REPOSITORIES_DIR", $ReposDir, "User")
+New-ItemProperty -LiteralPath "HKCU:\Environment" -Name "REPOSITORIES_DIR" -Value $ReposDir -PropertyType String -Force | Out-Null
+$env:REPOSITORIES_DIR = $ReposDir
 
 Invoke-Safely "app settings (editors, Windows Terminal)" {
     & "$repo\windows\apply-app-settings.ps1"
@@ -219,7 +220,9 @@ if (-not $SkipWork) {
 
 Write-Step "Checking authentication"
 foreach ($patVar in "AZDO_PERSONAL_ACCESS_TOKEN", "AZURE_DEVOPS_EXT_PAT") {
-    if ([Environment]::GetEnvironmentVariable($patVar, "User") -or [Environment]::GetEnvironmentVariable($patVar, "Machine")) {
+    $userPat = (Get-ItemProperty -LiteralPath "HKCU:\Environment" -Name $patVar -ErrorAction SilentlyContinue).$patVar
+    $machinePat = (Get-ItemProperty -LiteralPath "HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment" -Name $patVar -ErrorAction SilentlyContinue).$patVar
+    if ($userPat -or $machinePat) {
         Write-Warning "$patVar is set. PATs for Azure DevOps are forbidden; remove it (Entra sign-in is used instead)."
     }
 }

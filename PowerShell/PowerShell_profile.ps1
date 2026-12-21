@@ -10,7 +10,7 @@ if (Test-Path $remotePath) {
 
 # --- Prompt Logic (User/Admin Awareness) ---
 function prompt {
-    $user = [Environment]::UserName
+    $user = $env:USERNAME
     $color = if ($user -match "admin") { "Red" } else { "Cyan" }
     $prefix = if ($user -match "admin") { "[ADMIN] " } else { "" }
 

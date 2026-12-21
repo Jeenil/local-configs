@@ -41,7 +41,7 @@ clone-personal-repo() {
 
   local repository_path="$REPOSITORIES_DIR/$repository_name"
   if [[ ! -d "$repository_path" ]]; then
-    git clone "git@github.com:$GITHUB_USERNAME/$repository_name.git" "$repository_path"
+    git clone "https://github.com/$GITHUB_USERNAME/$repository_name.git" "$repository_path"
     git -C "$repository_path" config user.name "$FULL_NAME"
     git -C "$repository_path" config user.email "$GITHUB_EMAIL"
   fi
@@ -122,6 +122,8 @@ sudo apt-get install --yes \
   age \
   bind9-dnsutils \
   build-essential \
+  gh \
+  git \
   jq \
   libffi-dev \
   libssl-dev \
@@ -134,6 +136,12 @@ sudo apt-get install --yes \
   shellcheck \
   unzip \
   zlib1g-dev
+
+# Authenticate to GitHub before cloning private repositories.
+if ! gh auth status --hostname github.com > /dev/null 2>&1; then
+  gh auth login --hostname github.com --git-protocol https --web
+fi
+gh auth setup-git
 
 # Set up SSH.
 SSH_DIR="$HOME/.ssh"
@@ -156,22 +164,25 @@ cd "$REPOSITORIES_DIR"
 if [[ ! -d "$REPOSITORIES_DIR/configs" ]]; then
   git clone --branch "$CONFIGS_BRANCH" "https://github.com/$GITHUB_USERNAME/configs.git"
   git -C "$REPOSITORIES_DIR/configs" remote add upstream "$CONFIGS_UPSTREAM_URL"
-  git -C "$REPOSITORIES_DIR/configs" config user.name "$FULL_NAME"
-  git -C "$REPOSITORIES_DIR/configs" config user.email "$GITHUB_EMAIL"
 fi
+git -C "$REPOSITORIES_DIR/configs" config user.name "$FULL_NAME"
+git -C "$REPOSITORIES_DIR/configs" config user.email "$GITHUB_EMAIL"
+
+if [[ ! -d "$REPOSITORIES_DIR/local-configs" ]]; then
+  git clone "https://github.com/$GITHUB_USERNAME/local-configs.git" "$REPOSITORIES_DIR/local-configs"
+fi
+git -C "$REPOSITORIES_DIR/local-configs" config user.name "$FULL_NAME"
+git -C "$REPOSITORIES_DIR/local-configs" config user.email "$GITHUB_EMAIL"
+
+if [[ ! -d "$REPOSITORIES_DIR/secrets" ]]; then
+  git clone "https://github.com/$GITHUB_USERNAME/secrets.git" "$REPOSITORIES_DIR/secrets"
+fi
+git -C "$REPOSITORIES_DIR/secrets" config user.name "$FULL_NAME"
+git -C "$REPOSITORIES_DIR/secrets" config user.email "$GITHUB_EMAIL"
+
 if is-owner; then
   if ! ssh-keygen -F github.com &> /dev/null; then
     ssh-keyscan github.com >> "$HOME/.ssh/known_hosts" 2> /dev/null
-  fi
-  if [[ ! -d "$REPOSITORIES_DIR/local-configs" ]]; then
-    git clone "git@github.com:$GITHUB_USERNAME/local-configs.git"
-    git -C "$REPOSITORIES_DIR/local-configs" config user.name "$FULL_NAME"
-    git -C "$REPOSITORIES_DIR/local-configs" config user.email "$GITHUB_EMAIL"
-  fi
-  if [[ ! -d "$REPOSITORIES_DIR/secrets" ]]; then
-    git clone "git@github.com:$GITHUB_USERNAME/secrets.git"
-    git -C "$REPOSITORIES_DIR/secrets" config user.name "$FULL_NAME"
-    git -C "$REPOSITORIES_DIR/secrets" config user.email "$GITHUB_EMAIL"
   fi
 
   # Clone personal GitHub project repositories (notes, reference info, and Terraform modules).
@@ -210,6 +221,8 @@ if is-owner; then
   else
     echo "Warning: could not decrypt secrets - SSH key on this machine may not be a recipient. Skipping." >&2
   fi
+else
+  echo "Warning: no SSH identity key found in WSL or Windows; secrets were cloned but age-encrypted files cannot be decrypted." >&2
 fi
 
 # Load the Bash configs.
