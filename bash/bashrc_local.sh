@@ -28,15 +28,16 @@ if [[ -s "$HOME/repositories/secrets/work/bashrc_work.sh" ]]; then
   source "$HOME/repositories/secrets/work/bashrc_work.sh"
 fi
 
-# Cross-platform repository shortcut.
-if [ -d "$HOME/Repositories" ]; then
-    alias r="cd $HOME/Repositories"
-elif [ -d "$HOME/repositories" ]; then
-    alias r="cd $HOME/repositories"
-elif [ -d "/c/repositories" ]; then
-    alias r="cd /c/repositories"
-elif [ -d "/c/repos" ]; then
-    alias r="cd /c/repos"
+# Cross-platform repository shortcut. (The alias paths intentionally expand at definition time.)
+# shellcheck disable=SC2139
+if [[ -d "$HOME/Repositories" ]]; then
+  alias r="cd $HOME/Repositories"
+elif [[ -d "$HOME/repositories" ]]; then
+  alias r="cd $HOME/repositories"
+elif [[ -d "/c/repositories" ]]; then
+  alias r="cd /c/repositories"
+elif [[ -d "/c/repos" ]]; then
+  alias r="cd /c/repos"
 fi
 
 # Personal tool paths. prepend-path (from configs/bash/helper-functions.sh) only adds a

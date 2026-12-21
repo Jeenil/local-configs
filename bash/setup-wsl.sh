@@ -217,6 +217,7 @@ BASHRC_PATH="$HOME/.bashrc"
 
 # Patch existing .bashrc files: insert fnm init before the configs source if missing.
 if grep --quiet 'CONFIGS_REPO_PATH=' "$BASHRC_PATH" && ! grep --quiet 'local/share/fnm' "$BASHRC_PATH"; then
+  # shellcheck disable=SC2016
   sed --in-place 's|^CONFIGS_REPO_PATH=|# Initialize fnm (Node.js version manager) before loading configs that run npm.\nFNM_PATH="$HOME/.local/share/fnm"\nif [[ -d "$FNM_PATH" ]]; then\n  export PATH="$FNM_PATH:$PATH"\n  eval "$(fnm env --shell bash)"\nfi\n\nCONFIGS_REPO_PATH=|' "$BASHRC_PATH"
 fi
 
@@ -258,7 +259,6 @@ fi
 # -----------------------------
 # Install programming languages
 # -----------------------------
-
 
 # Install fnm.
 # https://github.com/Schniz/fnm

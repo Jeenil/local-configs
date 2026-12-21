@@ -11,7 +11,7 @@ fi
 FNM_PATH="$HOME/.local/share/fnm"
 if [[ -d "$FNM_PATH" ]]; then
   export PATH="$FNM_PATH:$PATH"
-  eval "$(fnm env --shell bash 2>/dev/null)" 2>/dev/null || true
+  eval "$(fnm env --shell bash 2> /dev/null)" 2> /dev/null || true
 fi
 
 # shellcheck source=/dev/null

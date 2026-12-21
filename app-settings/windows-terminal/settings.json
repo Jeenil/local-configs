@@ -5,7 +5,7 @@
     { "command": "closeTab", "id": "User.closeTab" },
     { "command": { "action": "copy", "singleLine": false }, "id": "User.copy" },
     { "command": "find", "id": "User.find" },
-    { "command": "paste", "id": "User.paste" }
+    { "command": "paste", "id": "User.paste" },
   ],
   "copyFormatting": "none",
   "copyOnSelect": false,
@@ -14,7 +14,7 @@
     { "id": "User.closeTab", "keys": "ctrl+w" },
     { "id": "Terminal.OpenNewTab", "keys": "ctrl+t" },
     { "id": "User.find", "keys": "ctrl+f" },
-    { "id": "User.paste", "keys": "ctrl+v" }
+    { "id": "User.paste", "keys": "ctrl+v" },
   ],
   "newTabMenu": [{ "type": "remainingProfiles" }],
   "profiles": {
@@ -24,17 +24,17 @@
         "guid": "{574e775e-4f2a-5b96-ac1e-a2962a402336}",
         "name": "PowerShell",
         "source": "Windows.Terminal.PowershellCore",
-        "startingDirectory": "%USERPROFILE%"
+        "startingDirectory": "%USERPROFILE%",
       },
       {
         "commandline": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
         "guid": "{61c54bbd-c2c6-5271-96e7-009a87ff44bf}",
-        "name": "Windows PowerShell"
+        "name": "Windows PowerShell",
       },
       {
         "commandline": "%SystemRoot%\\System32\\cmd.exe",
         "guid": "{0caa0dad-35be-5f56-a8ff-afceeeaa6101}",
-        "name": "Command Prompt"
+        "name": "Command Prompt",
       },
       {
         "closeOnExit": "always",
@@ -42,17 +42,17 @@
         "guid": "{2534e69d-4823-4626-8295-fa9d1dded4e3}",
         "icon": "%ProgramFiles%\\Git\\mingw64\\share\\git\\git-for-windows.ico",
         "name": "Git Bash",
-        "startingDirectory": "%USERPROFILE%"
+        "startingDirectory": "%USERPROFILE%",
       },
       {
         "closeOnExit": "always",
         "commandline": "%SystemRoot%\\System32\\wsl.exe --distribution Ubuntu",
         "guid": "{eb6834f6-2c29-4b84-86b1-794dd8a58c49}",
         "name": "Ubuntu",
-        "startingDirectory": "~"
-      }
-    ]
+        "startingDirectory": "~",
+      },
+    ],
   },
   "schemes": [],
-  "themes": []
+  "themes": [],
 }
