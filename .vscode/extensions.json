@@ -1,0 +1,12 @@
+// Extensions recommended for working in this repository.
+{
+  "recommendations": [
+    "DavidAnson.vscode-markdownlint", // Markdown linter
+    "editorconfig.editorconfig", // Applies ".editorconfig"
+    "esbenp.prettier-vscode", // General formatter
+    "ms-python.black-formatter", // Python formatter
+    "ms-python.python", // Python language server
+    "ms-vscode.PowerShell", // PowerShell language server
+    "timonwong.shellcheck", // Bash linter
+  ],
+}

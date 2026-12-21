@@ -1,5 +1,9 @@
 # Load the commands from the local "configs" repository clone.
 CONFIGS_REPO_PATH="$HOME/repositories/configs"
+# On Windows (Git Bash), setup.ps1 clones the repositories into C:\repositories.
+if [[ ! -d "$CONFIGS_REPO_PATH" ]] && [[ -d "/c/repositories/configs" ]]; then
+  CONFIGS_REPO_PATH="/c/repositories/configs"
+fi
 
 # Initialize fnm before sourcing bashrc.sh so the Linux npm is on PATH first.
 # Without this, WSL finds Windows npm before the fnm-managed one, causing

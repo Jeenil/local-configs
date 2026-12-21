@@ -1,5 +1,6 @@
 # --- Loader ---
-$remotePath = "C:\repositories\local-configs\PowerShell\profile_remote.ps1"
+$localConfigs = if ($env:LOCAL_CONFIGS_PATH) { $env:LOCAL_CONFIGS_PATH } else { "C:\repositories\local-configs" }
+$remotePath = Join-Path $localConfigs "PowerShell\profile_remote.ps1"
 
 if (Test-Path $remotePath) {
     . $remotePath

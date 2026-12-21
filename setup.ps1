@@ -1,25 +1,249 @@
-# Run this after cloning local-configs on a new machine.
-# Copies all config files to their live locations.
+#Requires -Version 7
+<#
+.SYNOPSIS
+    Sets up a new Windows laptop: installs tools, clones repos, applies configs, installs Copilot plugins.
 
-$repo = Split-Path -Parent $MyInvocation.MyCommand.Path
+.DESCRIPTION
+    Run from PowerShell 7 (pwsh) after cloning this repository. Idempotent; safe to re-run.
+    No personal access tokens are used: GitHub uses `gh auth login` (OAuth) and Azure DevOps uses
+    Entra ID sign-in through Git Credential Manager.
 
-# VSCodium
-Copy-Item "$repo\VSCodium\settings.json" "$env:APPDATA\Codium\User\settings.json" -Force
-Write-Host "VSCodium settings applied"
+.PARAMETER PluginRole
+    Role(s) passed to infrastructure/agent-plugins/scripts/setup-local.sh (comma-separated).
+    Valid: core, delivery, infra, operations, data, billing, interop, coding, apps, security, all.
 
-# PowerShell profile
-Copy-Item "$repo\PowerShell\PowerShell_profile.ps1" $PROFILE -Force
-Write-Host "PowerShell profile applied"
+.PARAMETER SkipInstall
+    Skip the winget package installs.
 
-# AutoHotkey — copy to Windows startup folder so it runs on login
-$startup = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup"
-Copy-Item "$repo\AutoHotkey\main.ahk" "$startup\main.ahk" -Force
-Write-Host "AutoHotkey script added to startup"
+.PARAMETER SkipWork
+    Skip cloning the Azure DevOps Infrastructure repository and installing Copilot plugins.
 
-# Git Bash profile
-$gitBashHome = "$env:USERPROFILE"
-Copy-Item "$repo\bash\.bash_profile" "$gitBashHome\.bash_profile" -Force
-Copy-Item "$repo\bash\bashrc_local.sh" "$gitBashHome\.bashrc_local.sh" -Force
-Write-Host "Git Bash profile applied"
+.PARAMETER InstallWsl
+    Also run `wsl --install` (needs admin and a reboot).
 
-Write-Host "`nDone. Restart AutoHotkey and reload your PowerShell and Git Bash sessions."
+.PARAMETER ReposDir
+    Where repositories are cloned.
+#>
+[CmdletBinding()]
+param(
+    [string]$PluginRole = "infra",
+    [switch]$SkipInstall,
+    [switch]$SkipWork,
+    [switch]$InstallWsl,
+    [string]$ReposDir = "C:\repositories"
+)
+
+$ErrorActionPreference = "Stop"
+$repo = $PSScriptRoot
+$failures = [System.Collections.Generic.List[string]]::new()
+
+$FullName = "Jeenil Patel"
+$GitHubEmail = "32281134+Jeenil@users.noreply.github.com"
+$ConfigsUrl = "https://github.com/Jeenil/configs.git"
+$ConfigsUpstreamUrl = "https://github.com/Zamiell/configs.git"
+$ConfigsBranch = "feature/jeenil/gh-token-and-model"
+$InfrastructureUrl = "https://dev.azure.com/logixhealth/Infrastructure/_git/infrastructure"
+
+function Write-Step([string]$Message) { Write-Host "`n==> $Message" -ForegroundColor Cyan }
+
+function Invoke-Safely([string]$Name, [scriptblock]$Action) {
+    try {
+        & $Action
+    } catch {
+        Write-Warning "$Name failed: $($_.Exception.Message)"
+        $failures.Add($Name)
+    }
+}
+
+function Update-SessionPath {
+    $machine = [Environment]::GetEnvironmentVariable("Path", "Machine")
+    $user = [Environment]::GetEnvironmentVariable("Path", "User")
+    $env:Path = "$machine;$user"
+}
+
+function Copy-IfChanged([string]$Source, [string]$Destination) {
+    $parent = Split-Path -Parent $Destination
+    if (-not (Test-Path $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
+    if ((Test-Path $Destination) -and ((Get-FileHash $Source).Hash -eq (Get-FileHash $Destination).Hash)) {
+        Write-Host "Up to date: $Destination"
+        return
+    }
+    Copy-Item $Source $Destination -Force
+    Write-Host "Applied: $Destination"
+}
+
+function Install-GitClone([string]$Url, [string]$Path, [string]$Branch) {
+    if (Test-Path (Join-Path $Path ".git")) {
+        Write-Host "Already cloned: $Path"
+        return
+    }
+    $cloneArgs = @("clone")
+    if ($Branch) { $cloneArgs += @("--branch", $Branch) }
+    git @cloneArgs $Url $Path
+    if ($LASTEXITCODE -ne 0) { throw "git clone failed for $Url" }
+}
+
+# ---------
+# Preflight
+# ---------
+
+Write-Step "Preflight"
+if (-not $IsWindows) { throw "This script is for Windows. Use bash/setup-wsl.sh on WSL/Ubuntu." }
+if (-not (Test-Path $ReposDir)) { New-Item -ItemType Directory -Path $ReposDir -Force | Out-Null }
+
+# -------------
+# Install tools
+# -------------
+
+if (-not $SkipInstall) {
+    Write-Step "Installing tools with winget"
+    $installFailures = & "$repo\windows\install-software.ps1"
+    foreach ($name in $installFailures) { $failures.Add("winget $name") }
+    Update-SessionPath
+
+    # Node.js through fnm, matching the WSL setup.
+    if (Get-Command fnm -ErrorAction SilentlyContinue) {
+        Invoke-Safely "fnm install --lts" {
+            fnm install --lts
+            if ($LASTEXITCODE -ne 0) { throw "fnm install failed" }
+        }
+    }
+
+    if ($InstallWsl) {
+        Invoke-Safely "wsl --install" { wsl --install }
+    }
+}
+
+# ---
+# Git
+# ---
+
+Write-Step "Configuring Git"
+Invoke-Safely "git config" {
+    git config --global user.name $FullName
+    git config --global user.email $GitHubEmail
+    git config --global core.autocrlf false
+    git config --global core.ignorecase false
+    git config --global diff.colorMoved zebra
+    git config --global fetch.prune true
+    git config --global fetch.pruneTags true
+    git config --global pull.rebase true
+    git config --global push.autoSetupRemote true
+    # Git Credential Manager (bundled with Git for Windows) signs in to Azure DevOps with Entra ID.
+    git config --global credential.helper manager
+    git config --global credential.https://dev.azure.com.useHttpPath true
+    git config --global credential.azreposCredentialType oauth
+}
+
+# ------------
+# Repositories
+# ------------
+
+Write-Step "Cloning repositories into $ReposDir"
+Invoke-Safely "clone configs" {
+    $configsPath = Join-Path $ReposDir "configs"
+    Install-GitClone $ConfigsUrl $configsPath $ConfigsBranch
+    if (-not (git -C $configsPath remote | Select-String -SimpleMatch "upstream")) {
+        git -C $configsPath remote add upstream $ConfigsUpstreamUrl
+    }
+    git -C $configsPath config user.name $FullName
+    git -C $configsPath config user.email $GitHubEmail
+}
+
+$infrastructurePath = Join-Path $ReposDir "infrastructure"
+if (-not $SkipWork) {
+    Invoke-Safely "clone infrastructure" {
+        Write-Host "A browser window may open for Entra ID sign-in (Git Credential Manager)."
+        Install-GitClone $InfrastructureUrl $infrastructurePath $null
+    }
+}
+
+# -------------
+# Apply configs
+# -------------
+
+Write-Step "Applying configs"
+[Environment]::SetEnvironmentVariable("LOCAL_CONFIGS_PATH", $repo, "User")
+$env:LOCAL_CONFIGS_PATH = $repo
+[Environment]::SetEnvironmentVariable("REPOSITORIES_DIR", $ReposDir, "User")
+
+Invoke-Safely "app settings (editors, Windows Terminal)" {
+    & "$repo\windows\apply-app-settings.ps1"
+}
+Invoke-Safely "PowerShell profile" {
+    # $PROFILE is the PowerShell 7 profile because this script requires pwsh.
+    Copy-IfChanged "$repo\PowerShell\PowerShell_profile.ps1" $PROFILE.CurrentUserCurrentHost
+}
+Invoke-Safely "AutoHotkey" {
+    $startup = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup"
+    Copy-IfChanged "$repo\AutoHotkey\main.ahk" "$startup\main.ahk"
+}
+Invoke-Safely "Git Bash profile" {
+    Copy-IfChanged "$repo\bash\.bash_profile" "$HOME\.bash_profile"
+    Copy-IfChanged "$repo\bash\bashrc_local.sh" "$HOME\.bashrc_local.sh"
+}
+Invoke-Safely "Copilot instructions" {
+    Copy-IfChanged "$repo\copilot\copilot-instructions.md" "$HOME\.copilot\copilot-instructions.md"
+}
+
+# Windows Terminal, Copilot CLI settings, and hooks come from the shared configs repository.
+$gitBash = Join-Path ${env:ProgramFiles} "Git\bin\bash.exe"
+Invoke-Safely "Copilot CLI settings" {
+    $copyScript = Join-Path $ReposDir "configs\app-settings\copilot-cli\copy.sh"
+    if ((Test-Path $copyScript) -and (Test-Path $gitBash)) {
+        & $gitBash $copyScript
+        if ($LASTEXITCODE -ne 0) { Write-Warning "configs copilot-cli/copy.sh exited with $LASTEXITCODE (it may need PyYAML: uv pip install pyyaml)." }
+    }
+}
+
+# ---------------------------------------
+# Copilot plugins (LogixHealth marketplace)
+# ---------------------------------------
+
+if (-not $SkipWork) {
+    Write-Step "Installing Copilot plugins (role: $PluginRole)"
+    Invoke-Safely "agent-plugins" {
+        $setupLocal = Join-Path $infrastructurePath "agent-plugins\scripts\setup-local.sh"
+        if (-not (Test-Path $setupLocal)) { throw "Not found: $setupLocal" }
+        if (-not (Get-Command copilot -ErrorAction SilentlyContinue)) {
+            Write-Warning "The 'copilot' CLI is not on PATH yet; open a new terminal and re-run this script."
+        }
+        & $gitBash $setupLocal --role $PluginRole --with-instructions
+        if ($LASTEXITCODE -ne 0) { throw "setup-local.sh exited with $LASTEXITCODE" }
+    }
+}
+
+# -----------------
+# Authentication
+# -----------------
+
+Write-Step "Checking authentication"
+foreach ($patVar in "AZDO_PERSONAL_ACCESS_TOKEN", "AZURE_DEVOPS_EXT_PAT") {
+    if ([Environment]::GetEnvironmentVariable($patVar, "User") -or [Environment]::GetEnvironmentVariable($patVar, "Machine")) {
+        Write-Warning "$patVar is set. PATs for Azure DevOps are forbidden; remove it (Entra sign-in is used instead)."
+    }
+}
+if (Get-Command gh -ErrorAction SilentlyContinue) {
+    gh auth status 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) { Write-Host "GitHub: not signed in." }
+}
+
+# -------
+# Summary
+# -------
+
+Write-Host "`nDone." -ForegroundColor Green
+if ($failures.Count -gt 0) {
+    Write-Warning ("These steps failed; fix and re-run: " + ($failures -join ", "))
+}
+Write-Host @"
+
+Next steps (one time, interactive):
+  1. Open a new Windows Terminal tab so PATH and the profile reload.
+  2. gh auth login                       # GitHub OAuth. For 'gc' LLM messages use an account with Copilot
+                                         # (gh auth switch --user <work-account>).
+  3. az login                            # Azure (Entra ID)
+  4. `$env:AZURE_CONFIG_DIR = "`$HOME\.azure-azdo"; az login   # Azure DevOps Entra token profile
+  5. copilot                             # sign in to Copilot CLI, then run /plugin list
+  6. Restart AutoHotkey (or sign out and in).
+"@
