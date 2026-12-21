@@ -464,6 +464,7 @@ fi
 # Creates a wrapper that forwards URLs to the Windows default browser, which lets tools like az login
 # open a browser instead of falling back to device code. Use rundll32 rather than "cmd.exe /C start":
 # cmd treats "&" in OAuth URLs as a command separator, which drops parameters such as "scope".
+# shellcheck disable=SC2016
 WSLOPEN_CONTENT='#!/bin/bash
 exec /mnt/c/Windows/System32/rundll32.exe url.dll,FileProtocolHandler "$1"'
 if [[ "$(cat /usr/local/bin/wslopen 2> /dev/null)" != "$WSLOPEN_CONTENT" ]]; then
