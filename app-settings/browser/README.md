@@ -2,10 +2,10 @@
 
 One browser per identity, so sign-ins never collide.
 
-| Browser | Account | Used for |
-| --- | --- | --- |
-| Chrome | `jeepatelaz` | Azure portal, Entra, PIM, Grafana, Argo CD, Airflow, Databricks |
-| Edge | `jeepatel` | Azure DevOps, docs, tickets, everyday work |
+| Browser | Account      | Used for                                                        |
+| ------- | ------------ | --------------------------------------------------------------- |
+| Chrome  | `jeepatelaz` | Azure portal, Entra, PIM, Grafana, Argo CD, Airflow, Databricks |
+| Edge    | `jeepatel`   | Azure DevOps, docs, tickets, everyday work                      |
 
 ## Setup
 
