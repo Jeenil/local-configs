@@ -1,5 +1,9 @@
 __pycache__/
 *.pyc
 
+# Internal bookmark endpoints (public repo)
+app-settings/browser/*.local.json
+app-settings/browser/*.local.html
+
 # Dependencies
 node_modules/

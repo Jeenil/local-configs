@@ -1,0 +1,7 @@
+{
+  "Azure": {
+    "Portal": "https://portal.azure.com",
+    "Entra ID": "https://entra.microsoft.com",
+    "PIM": "https://portal.azure.com/#view/Microsoft_Azure_PIMCommon/ActivationMenuBlade/~/azurerbac"
+  }
+}
